@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lönekollen</title>
+<meta name="description" content="Räkna på jour, kortvarsel, komptid och månadslön. Allt sparas lokalt.">
+<meta name="theme-color" content="#f8f8fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lönekollen">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root {
+  --primary: #3478fc;
+  --on-primary: #ffffff;
+  --primary-container: #d4e2fe;
+  --on-primary-container: #244ca4;
+  --sec-container: #dce0e8;
+  --on-sec-container: #3c4460;
+  --bg: #f8f8fa;
+  --panel: #e8e9ed;
+  --inner: #ffffff;
+  --text: #1b1b1f;
+  --muted: #5f6168;
+  --outline: #c4c6cf;
+  --danger: #d32f2f;
+  --radius: 24px;
+  --pill: 14px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #adc6ff;
+    --on-primary: #0a2f6b;
+    --primary-container: #284777;
+    --on-primary-container: #d8e2ff;
+    --sec-container: #3e4759;
+    --on-sec-container: #dae2f9;
+    --bg: #121316;
+    --panel: #24262a;
+    --inner: #1a1b1e;
+    --text: #e3e2e6;
+    --muted: #a9abb3;
+    --outline: #44474e;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { min-height: 100vh; min-height: 100dvh; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.topbar {
+  position: sticky; top: 0; z-index: 5;
+  height: calc(44px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg);
+  font-weight: 600; font-size: 16px;
+}
+.layout { display: flex; }
+main {
+  flex: 1; min-width: 0;
+  padding: 8px 16px calc(96px + env(safe-area-inset-bottom));
+}
+.nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: flex; justify-content: space-around;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  background: var(--panel);
+}
+.nav button {
+  border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font-size: 12px; font-weight: 500; color: var(--muted); padding: 4px 12px; min-width: 72px;
+}
+.nav button .ic { width: 56px; height: 30px; border-radius: 15px; display: grid; place-items: center; }
+.nav button.on { color: var(--text); font-weight: 600; }
+.nav button.on .ic { background: var(--sec-container); color: var(--on-sec-container); }
+.nav svg { width: 22px; height: 22px; fill: currentColor; }
+@media (min-width: 600px) {
+  .nav {
+    top: calc(44px + env(safe-area-inset-top)); right: auto; bottom: 0; width: 88px;
+    flex-direction: column; justify-content: center; gap: 16px;
+    background: var(--bg); padding: 8px 4px;
+  }
+  .nav button { min-width: 0; }
+  main { margin-left: 88px; padding: 12px 24px 32px; }
+}
+.panes { display: flex; flex-direction: column; gap: 16px; max-width: 1200px; margin: 0 auto; }
+.col { display: contents; }
+@media (min-width: 600px) {
+  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .item { order: 0 !important; }
+}
+.panel { background: var(--panel); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.panel-title { color: var(--primary); font-weight: 600; font-size: 14px; }
+details.panel { padding: 0; gap: 0; }
+details.panel > summary {
+  list-style: none; cursor: pointer; padding: 16px 20px; display: flex; align-items: center; gap: 12px;
+}
+details.panel > summary::-webkit-details-marker { display: none; }
+details.panel > summary .t { flex: 1; font-weight: 600; font-size: 14px; }
+details.panel > summary .s { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
+details.panel[open] > summary .s { display: none; }
+details.panel > summary .chev { transition: transform .2s; color: var(--muted); }
+details.panel[open] > summary .chev { transform: rotate(180deg); }
+details.panel > .body { padding: 0 20px 20px; display: flex; flex-direction: column; gap: 12px; }
+.inner { background: var(--inner); border-radius: var(--pill); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.hero { background: var(--primary-container); color: var(--on-primary-container); border-radius: var(--radius); padding: 20px; }
+.hero-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.hero .lbl { font-size: 12px; font-weight: 500; }
+.hero .big { font-size: 24px; font-weight: 700; margin-top: 4px; white-space: nowrap; }
+.hero .big2 { font-size: 16px; font-weight: 600; }
+.hero .sm { font-size: 12px; margin-top: 2px; }
+.hero .foot { font-size: 11px; opacity: .75; margin-top: 12px; }
+.hero .huge { font-size: 36px; font-weight: 700; }
+.hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.center { text-align: center; }
+.row { display: flex; align-items: center; gap: 8px; }
+.grow { flex: 1; min-width: 0; }
+.vrow { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; }
+.vrow .l { flex: 1; }
+.vrow .v { font-weight: 500; white-space: nowrap; }
+.vrow.em { font-weight: 600; }
+.vrow .sub { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+hr { border: 0; border-top: 1px solid var(--outline); margin: 0; width: 100%; }
+.err { color: var(--danger); font-size: 12px; }
+.pills { display: flex; gap: 8px; }
+.pill {
+  flex: 1; min-width: 0; border-radius: var(--pill); border: 1px solid var(--outline); background: transparent;
+  padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.pill b { font-size: 14px; }
+.pill small { font-size: 11px; white-space: nowrap; }
+.pill.on { border: 2px solid var(--primary); background: var(--primary-container); color: var(--on-primary-container); padding: 9px 3px; }
+.seg { display: flex; border: 1px solid var(--outline); border-radius: 999px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: none; padding: 10px; font-weight: 500; }
+.seg button + button { border-left: 1px solid var(--outline); }
+.seg button.on { background: var(--sec-container); color: var(--on-sec-container); }
+.field {
+  border: 0; background: var(--inner); border-radius: var(--pill); padding: 12px 14px; min-height: 46px;
+  font-size: 16px;
+}
+.pick { position: relative; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }
+.pick span { pointer-events: none; }
+.pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; margin: 0; padding: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.lbl-w { width: 40px; color: var(--muted); font-size: 14px; }
+.num { display: flex; flex-direction: column; gap: 4px; }
+.num label { font-size: 12px; color: var(--muted); padding-left: 4px; }
+.num .box { display: flex; align-items: center; background: var(--inner); border-radius: var(--pill); padding: 0 14px; border: 1px solid transparent; }
+.num .box:focus-within { border-color: var(--primary); }
+.num input { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; font-size: 16px; outline: none; }
+.num .suf { color: var(--muted); font-size: 14px; }
+.num.bad .box { border-color: var(--danger); }
+.btn { border: 0; border-radius: 999px; padding: 12px 20px; font-weight: 600; background: var(--primary-container); color: var(--on-primary-container); width: 100%; }
+.btn.primary { background: var(--primary); color: var(--on-primary); width: auto; }
+.btn.text { background: none; color: var(--primary); width: auto; padding: 10px 12px; }
+.iconbtn { border: 0; background: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.iconbtn svg { width: 22px; height: 22px; fill: currentColor; }
+.xbtn { border: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--outline); color: var(--muted); display: grid; place-items: center; flex: none; }
+.xbtn svg { width: 18px; height: 18px; fill: currentColor; }
+.addbtn { border: 0; width: 46px; height: 46px; border-radius: 50%; background: var(--primary-container); color: var(--on-primary-container); display: grid; place-items: center; flex: none; }
+.addbtn svg { width: 22px; height: 22px; fill: currentColor; }
+.switch { position: relative; width: 52px; height: 32px; flex: none; }
+.switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; z-index: 1; cursor: pointer; }
+.switch span { position: absolute; inset: 0; border-radius: 16px; background: var(--inner); border: 2px solid var(--outline); transition: .2s; }
+.switch span::after { content: ""; position: absolute; width: 16px; height: 16px; left: 6px; top: 6px; border-radius: 50%; background: var(--muted); transition: .2s; }
+.switch input:checked + span { background: var(--primary); border-color: var(--primary); }
+.switch input:checked + span::after { left: 24px; top: 4px; width: 20px; height: 20px; background: var(--on-primary); }
+.switch.red input:checked + span { background: var(--danger); border-color: var(--danger); }
+.switch.red input:checked + span::after { background: #fff; }
+input[type=range] { width: 100%; accent-color: var(--primary); }
+select.field { width: 100%; }
+.radio { display: flex; gap: 12px; align-items: center; border: 0; background: none; text-align: left; padding: 4px 0; width: 100%; }
+.radio .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--muted); flex: none; display: grid; place-items: center; }
+.radio.on .dot { border-color: var(--primary); }
+.radio.on .dot::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--primary); }
+.monthbar { display: flex; align-items: center; }
+.monthbar h2 { flex: 1; text-align: center; margin: 0; font-size: 22px; font-weight: 500; }
+.wizard { max-width: 520px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 24px 40px; display: flex; flex-direction: column; gap: 20px; }
+.wizard h1 { font-size: 24px; margin: 16px 0 0; }
+.dots { display: flex; gap: 8px; align-items: center; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--outline); }
+.dots i.on { background: var(--primary); }
+.dots i.cur { width: 10px; height: 10px; }
+.kommunlist { display: flex; flex-direction: column; gap: 8px; }
+.kommunlist .pill { flex-direction: row; justify-content: space-between; padding: 12px 14px; }
+.kommunlist .pill.on { padding: 11px 13px; }
+.toast { position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 10; }
+.steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 1.45; }
+.steps li::marker { color: var(--primary); font-weight: 700; }
+.steps b { font-weight: 600; }
+.warn { background: #fff1c7; color: #4d3800; border: 1px solid #f2c94c; border-radius: var(--pill); padding: 12px 14px; font-size: 14px; line-height: 1.45; }
+.warn b { font-weight: 700; }
+@media (prefers-color-scheme: dark) {
+  .warn { background: #3d3214; color: #ffe9a8; border-color: #8a6d1d; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>Lönekollen behöver JavaScript.</noscript>
+<script>
+const LK = (() => {
+  const MIN = 6e4;
+  const DAY = 864e5;
+  const SEVEN = 7 * 60;
+  const THIRTEEN = 13 * 60;
+  const TWENTYONE = 21 * 60;
+  const DEFAULTS = {
+    monthlySalary: 55e3,
+    hourDivisor: 137,
+    bundenhetCashDivisor: 440,
+    kvFactorO: .35,
+    kvFactorV: .55,
+    kvFactorH: .75,
+    vStartMinute: 20 * 60 + 45,
+    jourBundHigh: .5,
+    jourBundLow: .25,
+    berBundHigh: .23,
+    berBundLow: .17,
+    workFactorHigh: 2,
+    workFactorMid: 1.5,
+    workFactorLow: 1,
+    useLocalWeekendFactors: true,
+    aftnarAsHoliday: true,
+    marginalTaxPercent: 33,
+    autoMarginalTax: true,
+    kommun: "Örebro",
+    kommunalTaxPercent: 33.65,
+    brytpunkt: 660400,
+    statligTaxPercent: 20,
+    averageTaxPercent: 25,
+    weeklyHours: 40,
+    kompvilaDayHours: 8
+  };
+  const KOMMUNER = {
+    Askersund: 34.15,
+    Degerfors: 35.3,
+    Hallsberg: 33.85,
+    "Hällefors": 34.35,
+    Karlskoga: 34.3,
+    Kumla: 33.84,
+    "Laxå": 35,
+    Lekeberg: 33.73,
+    Lindesberg: 34.6,
+    Ljusnarsberg: 33.8,
+    Nora: 34.55,
+    "Örebro": 33.65
+  };
+  const round2 = x => Math.round(x * 100) / 100;
+  const ymd = (y, m, d) => Date.UTC(y, m - 1, d);
+  const iso = t => new Date(t).toISOString().slice(0, 10);
+  const dayStart = t => t - (t % DAY + DAY) % DAY;
+  const minuteOfDay = t => Math.floor((t % DAY + DAY) % DAY / MIN);
+  const weekday = t => new Date(t).getUTCDay();
+  function at(dateStr, timeStr) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const [hh, mm] = (timeStr || "00:00").split(":").map(Number);
+    return Date.UTC(y, m - 1, d, hh, mm);
+  }
+  function easterSunday(year) {
+    const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+    const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31);
+    const day = (h + l - 7 * m + 114) % 31 + 1;
+    return ymd(year, month, day);
+  }
+  const namedCache = {};
+  function namedHolidays(year) {
+    if (namedCache[year]) return namedCache[year];
+    const e = easterSunday(year);
+    let mids = ymd(year, 6, 20);
+    while (weekday(mids) !== 6) mids += DAY;
+    let allh = ymd(year, 10, 31);
+    while (weekday(allh) !== 6) allh += DAY;
+    const map = {};
+    const add = (t, n) => {
+      map[iso(t)] = n;
+    };
+    add(ymd(year, 1, 1), "Nyårsdagen");
+    add(ymd(year, 1, 6), "Trettondedag jul");
+    add(e - 2 * DAY, "Långfredagen");
+    add(e - DAY, "Påskafton");
+    add(e, "Påskdagen");
+    add(e + DAY, "Annandag påsk");
+    add(ymd(year, 5, 1), "Första maj");
+    add(e + 39 * DAY, "Kristi himmelsfärdsdag");
+    add(e + 48 * DAY, "Pingstafton");
+    add(e + 49 * DAY, "Pingstdagen");
+    add(ymd(year, 6, 6), "Nationaldagen");
+    add(mids - DAY, "Midsommarafton");
+    add(mids, "Midsommardagen");
+    add(allh, "Alla helgons dag");
+    add(ymd(year, 12, 24), "Julafton");
+    add(ymd(year, 12, 25), "Juldagen");
+    add(ymd(year, 12, 26), "Annandag jul");
+    add(ymd(year, 12, 31), "Nyårsafton");
+    namedCache[year] = map;
+    return map;
+  }
+  function holidayName(t) {
+    return namedHolidays(new Date(t).getUTCFullYear())[iso(dayStart(t))] || null;
+  }
+  function isHoliday(t, includeAftnar) {
+    const n = holidayName(t);
+    return !!n && (includeAftnar || !n.endsWith("afton"));
+  }
+  function isRedDay(t, includeAftnar) {
+    return weekday(t) === 0 || isHoliday(t, includeAftnar);
+  }
+  const jourHourRate = s => s.monthlySalary / s.hourDivisor;
+  const bundenhetCashRate = s => s.monthlySalary / s.bundenhetCashDivisor;
+  const ordinaryHourRate = s => s.monthlySalary * 12 / 52 / s.weeklyHours;
+  const annualSalary = s => s.monthlySalary * 12;
+  const aboveBrytpunkt = s => annualSalary(s) > s.brytpunkt;
+  const marginalTax = s => s.autoMarginalTax ? s.kommunalTaxPercent + (aboveBrytpunkt(s) ? s.statligTaxPercent : 0) : s.marginalTaxPercent;
+  const kvFactor = (s, c) => ({
+    O: s.kvFactorO,
+    V: s.kvFactorV,
+    H: s.kvFactorH
+  }[c]);
+  const red = (t, s) => isRedDay(t, s.aftnarAsHoliday);
+  function isHighPeriod(t, s) {
+    const d = dayStart(t), m = minuteOfDay(t);
+    if (red(d, s)) return true;
+    if (m >= SEVEN && red(d + DAY, s)) return true;
+    if (m < SEVEN && red(d - DAY, s)) return true;
+    return false;
+  }
+  function kvCategory(t, s) {
+    if (isHighPeriod(t, s)) return "H";
+    const d = dayStart(t), m = minuteOfDay(t);
+    if (m < SEVEN && red(d + DAY, s)) return "V";
+    if (m >= s.vStartMinute && red(d + 2 * DAY, s) && !red(d + DAY, s)) return "V";
+    return "O";
+  }
+  function workFactor(t, s) {
+    const d = dayStart(t), m = minuteOfDay(t);
+    const dayBeforeRed = red(d + DAY, s);
+    let f;
+    if (red(d, s)) f = s.workFactorHigh; else if (dayBeforeRed && m >= THIRTEEN) f = s.workFactorHigh; else if (m < SEVEN) f = s.workFactorHigh; else if (dayBeforeRed && m >= SEVEN) f = s.workFactorMid; else if (m >= TWENTYONE) f = s.workFactorMid; else f = s.workFactorLow;
+    if (s.useLocalWeekendFactors) {
+      const c = kvCategory(t, s);
+      if (c === "H" || c === "V" && (m >= TWENTYONE || m < SEVEN)) f = Math.max(f, 2); else if (c === "V") f = Math.max(f, 1.5);
+    }
+    return f;
+  }
+  function countedMinutes(i) {
+    const raw = Math.max(1, Math.round((i.end - i.start) / MIN));
+    const rounded = Math.ceil(raw / 30) * 30;
+    return i.callIn ? Math.max(rounded, 60) : rounded;
+  }
+  function calculate(pass, s) {
+    if (!(pass.end > pass.start)) throw new Error("Passet måste sluta efter att det börjar");
+    const usesInterruptions = pass.type === "BEREDSKAP";
+    const p = Math.min(1, Math.max(0, (pass.workedPercent || 0) / 100));
+    const kv = {
+      O: 0,
+      V: 0,
+      H: 0
+    };
+    let bund = 0, worked = 0;
+    const segments = [];
+    const workedSet = new Set;
+    if (usesInterruptions) {
+      for (const i of pass.interruptions || []) {
+        const n = countedMinutes(i);
+        for (let k = 0; k < n; k++) workedSet.add(i.start + k * MIN);
+      }
+    }
+    let segStart = pass.start, segKey = null, segVals = null;
+    for (let t = pass.start; t < pass.end; t += MIN) {
+      const cat = kvCategory(t, s);
+      const high = isHighPeriod(t, s);
+      const bs = pass.type === "JOUR" ? high ? s.jourBundHigh : s.jourBundLow : high ? s.berBundHigh : s.berBundLow;
+      const wf = workFactor(t, s);
+      const minute = 1 / 60;
+      kv[cat] += minute;
+      const share = usesInterruptions ? workedSet.has(t) ? 1 : 0 : p;
+      bund += (1 - share) * minute * bs;
+      worked += share * minute * wf;
+      const key = cat + "|" + bs + "|" + wf;
+      if (segKey === null) {
+        segKey = key;
+        segVals = {
+          cat: cat,
+          bs: bs,
+          wf: wf
+        };
+      }
+      if (key !== segKey) {
+        segments.push({
+          start: segStart,
+          end: t,
+          cat: segVals.cat,
+          bundenhetShare: segVals.bs,
+          workFactor: segVals.wf
+        });
+        segStart = t;
+        segKey = key;
+        segVals = {
+          cat: cat,
+          bs: bs,
+          wf: wf
+        };
+      }
+    }
+    if (segVals) segments.push({
+      start: segStart,
+      end: pass.end,
+      cat: segVals.cat,
+      bundenhetShare: segVals.bs,
+      workFactor: segVals.wf
+    });
+    if (usesInterruptions) {
+      for (const t of workedSet) if (t < pass.start || t >= pass.end) worked += workFactor(t, s) / 60;
+    }
+    const totalHours = (pass.end - pass.start) / 36e5;
+    const workedRaw = usesInterruptions ? workedSet.size / 60 : totalHours * p;
+    const rate = jourHourRate(s);
+    const kvHours = {
+      O: round2(kv.O),
+      V: round2(kv.V),
+      H: round2(kv.H)
+    };
+    const kvApris = c => round2(rate * kvFactor(s, c));
+    const kvKr = c => pass.kortvarsel ? round2(kvHours[c] * kvApris(c)) : 0;
+    const kortvarselKr = kvKr("O") + kvKr("V") + kvKr("H");
+    const bundenhetCashKr = round2(bund * bundenhetCashRate(s));
+    const bundenhetHours = round2(bund);
+    const workedHours = round2(worked);
+    const kompHours = round2(bundenhetHours + workedHours);
+    const kompValueKr = round2((bund + worked) * rate);
+    const cashKr = kortvarselKr + bundenhetCashKr;
+    const totalKr = cashKr + kompValueKr;
+    const net = kr => kr * (1 - marginalTax(s) / 100);
+    return {
+      pass: pass,
+      settings: s,
+      totalHours: totalHours,
+      kvHours: kvHours,
+      segments: segments,
+      bundenhetHours: bundenhetHours,
+      workedHours: workedHours,
+      workedRawHours: round2(workedRaw),
+      kvApris: kvApris,
+      kvKr: kvKr,
+      kortvarselKr: kortvarselKr,
+      bundenhetCashKr: bundenhetCashKr,
+      kompHours: kompHours,
+      kompValueKr: kompValueKr,
+      cashKr: cashKr,
+      totalKr: totalKr,
+      net: net,
+      kompvilaValueKr: round2((pass.kompvilaHours || 0) * rate)
+    };
+  }
+  function scheduledWorkdays(from, to) {
+    let n = 0;
+    for (let d = dayStart(from); d <= dayStart(to); d += DAY) {
+      const wd = weekday(d);
+      if (wd !== 0 && wd !== 6 && !isHoliday(d, true)) n++;
+    }
+    return n;
+  }
+  function daysInMonth(y, m) {
+    return new Date(Date.UTC(y, m, 0)).getUTCDate();
+  }
+  function calculateMonth(input, s) {
+    const lines = [];
+    const warnings = [];
+    lines.push({
+      code: "1000",
+      text: "Månadslön",
+      amount: s.monthlySalary
+    });
+    const dayRate = round2(s.monthlySalary / daysInMonth(input.year, input.month));
+    const sickDayRate = round2(dayRate * .8);
+    for (const sp of [ ...input.sickPeriods || [] ].sort((a, b) => a.from - b.from)) {
+      if (sp.to < sp.from) continue;
+      const wd = scheduledWorkdays(sp.from, sp.to);
+      const units = round2(wd * 7 / 5);
+      const cal = Math.round((dayStart(sp.to) - dayStart(sp.from)) / DAY) + 1;
+      if (cal > 14) warnings.push("En sjukperiod är längre än 14 dagar. Från dag 15 betalar Försäkringskassan sjukpenning, vilket appen inte räknar på.");
+      lines.push({
+        code: "2560",
+        text: "Sjuklön 80 %",
+        quantity: units,
+        apris: sickDayRate,
+        amount: round2(units * sickDayRate)
+      });
+      lines.push({
+        code: "2800",
+        text: "Karensavdrag",
+        quantity: 1.4,
+        apris: sickDayRate,
+        amount: -round2(1.4 * sickDayRate)
+      });
+      lines.push({
+        code: "6100",
+        text: "Sjukavdrag",
+        quantity: units,
+        apris: dayRate,
+        amount: -round2(units * dayRate)
+      });
+    }
+    let komp = 0;
+    for (const pass of input.passes || []) {
+      const r = calculate(pass, s);
+      komp += r.kompHours;
+      if (pass.kortvarsel) {
+        for (const c of [ "O", "V", "H" ]) {
+          if (r.kvHours[c] > 0) lines.push({
+            code: "KV",
+            text: `Kortvarsel ${c === "O" ? "Ö" : c}`,
+            quantity: r.kvHours[c],
+            apris: r.kvApris(c),
+            amount: r.kvKr(c)
+          });
+        }
+      }
+      if (r.bundenhetHours > 0) lines.push({
+        code: "1/440",
+        text: "Bundenhet kontant",
+        quantity: r.bundenhetHours,
+        apris: round2(bundenhetCashRate(s)),
+        amount: r.bundenhetCashKr
+      });
+    }
+    if (input.saldoCashOutHours > 0) {
+      const rate = round2(jourHourRate(s));
+      lines.push({
+        code: "SALDO",
+        text: "Uttag av komptid",
+        quantity: input.saldoCashOutHours,
+        apris: rate,
+        amount: round2(input.saldoCashOutHours * rate)
+      });
+    }
+    if (input.otherAdditions) lines.push({
+      code: "+",
+      text: "Övriga tillägg",
+      amount: input.otherAdditions
+    });
+    if (input.otherDeductions) lines.push({
+      code: "-",
+      text: "Övriga avdrag",
+      amount: -input.otherDeductions
+    });
+    const gross = round2(lines.reduce((a, l) => a + l.amount, 0));
+    const tax = round2(gross * s.averageTaxPercent / 100);
+    return {
+      lines: lines,
+      gross: gross,
+      tax: tax,
+      net: round2(gross - tax),
+      kompHoursEarned: round2(komp),
+      warnings: warnings
+    };
+  }
+  return {
+    DEFAULTS: DEFAULTS,
+    KOMMUNER: KOMMUNER,
+    MIN: MIN,
+    DAY: DAY,
+    round2: round2,
+    at: at,
+    iso: iso,
+    dayStart: dayStart,
+    minuteOfDay: minuteOfDay,
+    weekday: weekday,
+    easterSunday: easterSunday,
+    holidayName: holidayName,
+    isRedDay: isRedDay,
+    scheduledWorkdays: scheduledWorkdays,
+    jourHourRate: jourHourRate,
+    bundenhetCashRate: bundenhetCashRate,
+    ordinaryHourRate: ordinaryHourRate,
+    annualSalary: annualSalary,
+    aboveBrytpunkt: aboveBrytpunkt,
+    marginalTax: marginalTax,
+    kvFactor: kvFactor,
+    isHighPeriod: isHighPeriod,
+    kvCategory: kvCategory,
+    workFactor: workFactor,
+    countedMinutes: countedMinutes,
+    calculate: calculate,
+    calculateMonth: calculateMonth
+  };
+})();
+
+if (typeof module !== "undefined") module.exports = LK;
+</script>
+<script>
+(() => {
+  const VERSION = "1.8";
+  const LINES = "1 403";
+  const {DAY: DAY, MIN: MIN} = LK;
+  const store = {
+    get(k, d) {
+      try {
+        const v = localStorage.getItem("lk." + k);
+        return v == null ? d : JSON.parse(v);
+      } catch {
+        return d;
+      }
+    },
+    set(k, v) {
+      try {
+        localStorage.setItem("lk." + k, JSON.stringify(v));
+      } catch {}
+    },
+    has(k) {
+      try {
+        return localStorage.getItem("lk." + k) != null;
+      } catch {
+        return false;
+      }
+    }
+  };
+  let settings = {
+    ...LK.DEFAULTS,
+    ...store.get("settings", {})
+  };
+  let passes = store.get("passes", []);
+  let sick = store.get("sick", []);
+  const saveSettings = () => store.set("settings", settings);
+  const savePasses = () => store.set("passes", passes);
+  const saveSick = () => store.set("sick", sick);
+  const nf = (min, max, group = true) => new Intl.NumberFormat("sv-SE", {
+    minimumFractionDigits: min,
+    maximumFractionDigits: max,
+    useGrouping: group
+  });
+  const f2 = nf(2, 2), f0 = nf(0, 0), fn = nf(0, 2), fe = nf(0, 4, false);
+  const clean = s => s.replace(/−/g, "-");
+  const kr = x => clean(f2.format(x)) + " kr";
+  const kr0 = x => clean(f0.format(x)) + " kr";
+  const num = x => clean(fn.format(x));
+  const hrs = x => num(x) + " h";
+  const editNum = x => clean(fe.format(x));
+  const parseNum = s => {
+    const t = String(s).replace(/[\s  ]/g, "").replace(/−/g, "-").replace(",", ".");
+    if (t === "") return 0;
+    const v = Number(t);
+    return Number.isFinite(v) ? v : null;
+  };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;"
+  }[c]));
+  const WD = [ "sön", "mån", "tis", "ons", "tors", "fre", "lör" ];
+  const MON = [ "januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december" ];
+  const d = t => new Date(t);
+  const pad = n => String(n).padStart(2, "0");
+  const isoDate = t => LK.iso(t);
+  const hhmm = t => `${pad(d(t).getUTCHours())}:${pad(d(t).getUTCMinutes())}`;
+  const shortDate = t => `${WD[d(t).getUTCDay()]} ${d(t).getUTCDate()}/${d(t).getUTCMonth() + 1}`;
+  const monthLabel = (y, m) => `${MON[m - 1][0].toUpperCase()}${MON[m - 1].slice(1)} ${y}`;
+  const nowLocal = () => {
+    const n = new Date;
+    return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate(), n.getHours(), n.getMinutes());
+  };
+  const ICON = {
+    star: '<svg viewBox="0 0 24 24"><path d="M12 17.3 18.2 21l-1.6-7 5.4-4.7-7.2-.6L12 2 9.2 8.7 2 9.3l5.4 4.7L5.8 21z"/></svg>',
+    cal: '<svg viewBox="0 0 24 24"><path d="M7 11h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2zM19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14z"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
+    x: '<svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>',
+    left: '<svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>',
+    right: '<svg viewBox="0 0 24 24"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg>',
+    chev: '<svg class="chev" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg>'
+  };
+  const panel = (title, body) => `<section class="panel">${title ? `<div class="panel-title">${esc(title)}</div>` : ""}${body}</section>`;
+  const openState = store.get("open", {});
+  const wide = () => window.matchMedia("(min-width: 600px)").matches;
+  const expandable = (id, title, summary, body, openWhenWide = false) => {
+    const open = openState[id] ?? (openWhenWide && wide());
+    return `<details class="panel" data-open-id="${id}" ${open ? "open" : ""}><summary><span class="t">${esc(title)}${summary ? `<span class="s">${esc(summary)}</span>` : ""}</span>${ICON.chev}</summary><div class="body">${body}</div></details>`;
+  };
+  const vrow = (l, v, sub, em) => `<div class="vrow ${em ? "em" : ""}"><span class="l">${esc(l)}${sub ? `<span class="sub">${esc(sub)}</span>` : ""}</span><span class="v">${esc(v)}</span></div>`;
+  const hint = (t, center) => `<div class="hint ${center ? "center" : ""}">${esc(t)}</div>`;
+  const numField = (key, label, value, suffix, sub) => `<div class="num" data-num="${key}"><label>${esc(label)}</label><div class="box"><input inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(editNum(value))}" data-num-input="${key}">${suffix ? `<span class="suf">${esc(suffix)}</span>` : ""}</div>${sub ? `<div class="hint" style="padding-left:4px">${esc(sub)}</div>` : ""}</div>`;
+  const toggle = (key, checked, red) => `<label class="switch ${red ? "red" : ""}"><input type="checkbox" data-toggle="${key}" ${checked ? "checked" : ""}><span></span></label>`;
+  const switchRow = (key, title, sub, checked, red) => `<div class="row"><div class="grow"><div>${esc(title)}</div>${sub ? hint(sub) : ""}</div>${toggle(key, checked, red)}</div>`;
+  const MON3 = [ "jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec" ];
+  const dateLabel = ds => {
+    const t = LK.at(ds);
+    return `${WD[d(t).getUTCDay()]} ${d(t).getUTCDate()} ${MON3[d(t).getUTCMonth()]}`;
+  };
+  const pickDate = (value, attrs, extra = "") => `<label class="field pick grow" ${extra}><span>${dateLabel(value)}</span><input type="date" value="${value}" ${attrs}></label>`;
+  const pickTime = (value, attrs, extra = "") => `<label class="field pick" ${extra}><span>${value}</span><input type="time" value="${value}" ${attrs}></label>`;
+  const panes = items => {
+    const col = p => items.filter(i => i[0] === p).map(i => `<div class="item" style="order:${i[1]}">${i[2]}</div>`).join("");
+    return `<div class="panes"><div class="col">${col(0)}</div><div class="col">${col(1)}</div></div>`;
+  };
+  function toast(msg) {
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
+  }
+  const nextFriday = (() => {
+    let t = LK.dayStart(nowLocal());
+    while (LK.weekday(t) !== 5) t += DAY;
+    return t;
+  })();
+  const form = {
+    startDate: isoDate(nextFriday),
+    startTime: "20:45",
+    endDate: isoDate(nextFriday + DAY),
+    endTime: "08:00",
+    type: "JOUR",
+    kortvarsel: false,
+    worked: 100,
+    kompvila: 0,
+    interruptions: [],
+    added: null
+  };
+  const PRESETS = [ {
+    name: "Dag",
+    start: "08:00",
+    end: "16:30",
+    next: false
+  }, {
+    name: "Kväll",
+    start: "12:00",
+    end: "21:00",
+    next: false
+  }, {
+    name: "Natt",
+    start: "20:45",
+    end: "08:00",
+    next: true
+  } ];
+  const plusDays = (ds, n) => isoDate(LK.at(ds) + n * DAY);
+  const formPass = () => ({
+    start: LK.at(form.startDate, form.startTime),
+    end: LK.at(form.endDate, form.endTime),
+    type: form.type,
+    kortvarsel: form.kortvarsel,
+    workedPercent: form.worked,
+    kompvilaHours: form.kompvila,
+    interruptions: form.interruptions
+  });
+  const inPass = time => {
+    const p = formPass();
+    const c = LK.at(form.startDate, time);
+    return c < p.start ? c + DAY : c;
+  };
+  function viewPass() {
+    const p = formPass();
+    const valid = p.end > p.start && p.end - p.start <= 72 * 36e5;
+    const holiday = LK.holidayName(LK.at(form.startDate));
+    const presets = PRESETS.map((x, i) => {
+      const on = form.startTime === x.start && form.endTime === x.end && form.endDate === plusDays(form.startDate, x.next ? 1 : 0);
+      return `<button class="pill ${on ? "on" : ""}" data-act="preset" data-i="${i}"><b>${x.name}</b><small>${x.start}-${x.end}</small></button>`;
+    }).join("");
+    const worked = form.type === "JOUR" ? `<div><div class="row"><span class="grow">Arbetad tid</span><span class="hint" id="worked-lbl"></span></div>\n           <input type="range" min="0" max="100" step="5" value="${form.worked}" data-range="worked"></div>` : viewInterruptions();
+    const passPanel = panel(null, `\n      <div class="pills">${presets}</div>\n      <div class="row"><span class="lbl-w">Start</span>${pickDate(form.startDate, 'data-f="startDate"')}${pickTime(form.startTime, 'data-f="startTime"')}</div>\n      <div class="row"><span class="lbl-w">Slut</span>${pickDate(form.endDate, 'data-f="endDate"')}${pickTime(form.endTime, 'data-f="endTime"')}</div>\n      ${holiday ? hint(holiday) : ""}\n      ${valid ? "" : '<div class="err">Slutet måste ligga efter starten (max 72 h).</div>'}\n      <div class="seg"><button class="${form.type === "JOUR" ? "on" : ""}" data-act="type" data-v="JOUR">Jour</button><button class="${form.type === "BEREDSKAP" ? "on" : ""}" data-act="type" data-v="BEREDSKAP">Beredskap</button></div>\n      ${switchRow("kortvarsel", "Kortvarsel", null, form.kortvarsel, true)}\n      ${worked}`);
+    const day = settings.kompvilaDayHours;
+    const kv = [ [ "0", "dagar", 0 ], [ "½", "dag", day / 2 ], [ "1", "dag", day ], [ "2", "dagar", day * 2 ] ].map(([n, u, h]) => `<button class="pill ${form.kompvila === h ? "on" : ""}" data-act="kompvila" data-h="${h}"><b>${n}</b><small>${u}</small></button>`).join("");
+    const kompPanel = panel("Kompenserande vila", `\n      <div class="pills">${kv}</div>\n      ${numField("form.kompvila", "Timmar", form.kompvila, "h")}\n      <div id="kompvila-val"></div>\n      ${hint("Kompenserande vila betyder att du är ledig under ordinarie arbetstid utan att några komptimmar förbrukas för att täcka tjänsten. Lönen betalas som vanligt. Beloppet är bara en uppskattning av vad de sparade komptimmarna är värda.")}`);
+    return panes([ [ 0, 1, passPanel ], [ 1, 2, '<div id="pass-result" style="display:flex;flex-direction:column;gap:16px"></div>' ], [ 0, 3, kompPanel ] ]);
+  }
+  function viewInterruptions() {
+    const list = form.interruptions.map((x, i) => `\n      <div class="inner">\n        <div class="row">\n          ${pickTime(hhmm(x.start), `data-int="start" data-i="${i}"`, 'style="flex:1;background:var(--panel)"')}\n          <span class="hint">till</span>\n          ${pickTime(hhmm(x.end), `data-int="end" data-i="${i}"`, 'style="flex:1;background:var(--panel)"')}\n          <button class="xbtn" data-act="int-del" data-i="${i}" aria-label="Ta bort störning">${ICON.x}</button>\n        </div>\n        <div class="pills">\n          <button class="pill ${!x.callIn ? "on" : ""}" data-act="int-type" data-i="${i}" data-v="0"><b>Telefon</b></button>\n          <button class="pill ${x.callIn ? "on" : ""}" data-act="int-type" data-i="${i}" data-v="1"><b>Inställelse</b></button>\n        </div>\n      </div>`).join("");
+    return `<div style="display:flex;flex-direction:column;gap:10px">\n      <div class="row"><span class="grow">Störningar</span><span class="hint" id="int-lbl"></span></div>\n      ${list}\n      <button class="btn" data-act="int-add">+ Lägg till störning</button>\n      ${hint("Påbörjad halvtimme räknas som hel. Inställelse på arbetsplatsen räknas som minst en timme. Övrig tid blir bundenhet.")}\n    </div>`;
+  }
+  function refreshPass() {
+    const p = formPass();
+    const valid = p.end > p.start && p.end - p.start <= 72 * 36e5;
+    const totalH = valid ? (p.end - p.start) / 36e5 : 0;
+    const wl = document.getElementById("worked-lbl");
+    if (wl) wl.textContent = `${num(form.worked)} %  ·  ${hrs(totalH * form.worked / 100)}`;
+    const box = document.getElementById("pass-result");
+    const kv = document.getElementById("kompvila-val");
+    if (!valid) {
+      box.innerHTML = "";
+      kv.innerHTML = "";
+      return;
+    }
+    const r = LK.calculate(p, settings);
+    const il = document.getElementById("int-lbl");
+    if (il) il.textContent = form.interruptions.length ? `Räknas som ${hrs(r.workedRawHours)}` : "Inga";
+    const s = settings;
+    let details = "";
+    if (p.kortvarsel) {
+      details += '<div class="panel-title">Kortvarseltillägg</div>';
+      for (const c of [ "O", "V", "H" ]) {
+        if (r.kvHours[c] > 0) details += vrow(`${c === "O" ? "Ö" : c}  ×${num(LK.kvFactor(s, c))}`, kr(r.kvKr(c)), `${hrs(r.kvHours[c])} à ${kr(r.kvApris(c))}`);
+      }
+      details += vrow("Summa", kr(r.kortvarselKr), null, true) + "<hr>";
+    }
+    details += '<div class="panel-title">Jourkomp</div>';
+    if (r.workedHours > 0) details += vrow("Arbetad tid", hrs(r.workedHours), `${hrs(r.workedRawHours)} med faktor`);
+    if (r.bundenhetHours > 0) details += vrow("Bundenhet", hrs(r.bundenhetHours), "Ej arbetad tid med andel");
+    details += vrow("Till saldo", hrs(r.kompHours), null, true);
+    details += vrow("Värde i pengar", kr(r.kompValueKr), `à ${kr(LK.jourHourRate(s))} (1/${num(s.hourDivisor)})`);
+    if (r.bundenhetCashKr > 0) details += vrow("Bundenhet kontant", kr(r.bundenhetCashKr), `1/${num(s.bundenhetCashDivisor)} per timme`);
+    details += vrow("Per passtimme", kr(r.totalKr / r.totalHours), "Allt omräknat till pengar") + "<hr>";
+    details += '<div class="panel-title">Passets delar</div>';
+    for (const seg of r.segments) {
+      details += vrow(`${shortDate(seg.start)}  ${hhmm(seg.start)}-${hhmm(seg.end)}`, hrs((seg.end - seg.start) / 36e5), `${seg.cat === "O" ? "Ö" : seg.cat}  ·  faktor ${num(seg.workFactor)}  ·  bundenhet ${num(seg.bundenhetShare)}`);
+    }
+    box.innerHTML = `\n      <div class="hero">\n        <div class="hero-cols">\n          <div><div class="lbl">Kontant + komptid</div><div class="big">${kr0(r.cashKr)}</div><div class="big2">+ ${hrs(r.kompHours)}</div><div class="sm">${kr0(r.net(r.cashKr))} netto</div></div>\n          <div><div class="lbl">Om komptiden tas ut</div><div class="big">${kr0(r.totalKr)}</div><div class="sm">${kr0(r.net(r.totalKr))} netto</div></div>\n        </div>\n        <div class="foot">Netto vid ${num(LK.marginalTax(s))} % marginalskatt</div>\n      </div>\n      <button class="btn" data-act="add-pass">${form.added ? esc(form.added) : "Lägg till i månadsberäkningen"}</button>\n      ${expandable("details", "Så räknas det", "Kortvarsel, jourkomp och passets delar", details, true)}`;
+    kv.innerHTML = form.kompvila > 0 ? vrow("Sparade komptimmar", `${hrs(form.kompvila)}  ≈  ${kr0(r.kompvilaValueKr)}`, null, true) : "";
+  }
+  const today = new Date;
+  const month = {
+    y: today.getFullYear(),
+    m: today.getMonth() + 1
+  };
+  const mKey = () => `${month.y}-${pad(month.m)}`;
+  const extras = () => store.get("extras." + mKey(), {
+    saldo: 0,
+    add: 0,
+    ded: 0
+  });
+  const sickForm = {
+    from: isoDate(nowLocal()),
+    to: isoDate(nowLocal())
+  };
+  function viewMonth() {
+    const ex = extras();
+    const mp = passes.filter(x => x.payout === mKey()).sort((a, b) => a.pass.start - b.pass.start);
+    const ms = sick.filter(x => isoDate(x.from).slice(0, 7) === mKey()).sort((a, b) => a.from - b.from);
+    const r = LK.calculateMonth({
+      year: month.y,
+      month: month.m,
+      sickPeriods: ms,
+      passes: mp.map(x => x.pass),
+      saldoCashOutHours: ex.saldo,
+      otherAdditions: ex.add,
+      otherDeductions: ex.ded
+    }, settings);
+    const header = `<div class="monthbar"><button class="iconbtn" data-act="month" data-d="-1" aria-label="Föregående månad">${ICON.left}</button><h2>${monthLabel(month.y, month.m)}</h2><button class="iconbtn" data-act="month" data-d="1" aria-label="Nästa månad">${ICON.right}</button></div>`;
+    const hero = `<div class="hero"><div class="lbl">Nettolön (uppskattad)</div><div class="huge">${kr0(r.net)}</div>\n      <div class="sm" style="font-size:14px">Brutto ${kr0(r.gross)}  ·  skatt ${kr0(r.tax)}</div>\n      ${r.kompHoursEarned > 0 ? `<div class="sm" style="font-size:14px">+ ${hrs(r.kompHoursEarned)} komptid från passen</div>` : ""}</div>\n      ${r.warnings.map(w => `<div class="err">${esc(w)}</div>`).join("")}`;
+    const lines = r.lines.map(l => vrow(l.text, kr(l.amount), l.quantity != null ? `${num(l.quantity)} à ${kr(l.apris)}` : null)).join("") + "<hr>" + vrow("Bruttolön", kr(r.gross), null, true) + vrow(`Skatt ${num(settings.averageTaxPercent)} %`, kr(-r.tax)) + vrow("Nettolön", kr(r.net), null, true);
+    const passList = mp.length ? mp.map((x, i) => {
+      const pr = LK.calculate(x.pass, settings);
+      return `${i ? "<hr>" : ""}<div class="row"><div class="grow"><div>${shortDate(x.pass.start)}  ${hhmm(x.pass.start)}-${hhmm(x.pass.end)}</div>\n        ${hint(`${kr0(pr.cashKr)} kontant  ·  ${hrs(pr.kompHours)} komp${x.pass.kortvarsel ? "  ·  kortvarsel" : ""}${x.pass.type === "BEREDSKAP" ? "  ·  beredskap" : ""}`)}</div>\n        <button class="xbtn" data-act="pass-del" data-id="${x.id}" aria-label="Ta bort">${ICON.x}</button></div>\n        <div class="row" style="justify-content:space-between"><button class="btn text" data-act="pass-move" data-id="${x.id}" data-d="-1">Månaden före</button><button class="btn text" data-act="pass-move" data-id="${x.id}" data-d="1">Månaden efter</button></div>`;
+    }).join("") : hint("Inga pass betalas ut denna månad. Lägg till dem från Beräkna tilläggspass.");
+    const sickList = ms.map(x => {
+      const wd = LK.scheduledWorkdays(x.from, x.to);
+      return `<div class="row"><div class="grow"><div>${shortDate(x.from)} till ${shortDate(x.to)}</div>${hint(`${wd} arbetsdagar, ${num(wd * 7 / 5)} avdragsdagar`)}</div>\n        <button class="xbtn" data-act="sick-del" data-id="${x.id}" aria-label="Ta bort">${ICON.x}</button></div>`;
+    }).join("");
+    const exSummary = [ ex.saldo > 0 ? `uttag ${hrs(ex.saldo)}` : "", ex.add ? `tillägg ${kr0(ex.add)}` : "", ex.ded ? `avdrag ${kr0(ex.ded)}` : "" ].filter(Boolean).join("  ·  ") || "Uttag av komptid, tillägg och avdrag";
+    return panes([ [ 0, 1, header + '<div style="height:16px"></div>' + hero ], [ 0, 2, expandable("lines", "Lönerader", `${r.lines.length} rader`, lines, true) ], [ 1, 3, panel("Jourpass", passList) ], [ 1, 4, panel("Sjukfrånvaro", `${sickList}\n        <div class="row">${pickDate(sickForm.from, 'data-sick="from"')}${pickDate(sickForm.to, 'data-sick="to"')}\n        <button class="addbtn" data-act="sick-add" aria-label="Lägg till sjukperiod">${ICON.plus}</button></div>\n        ${hint("Välj första och sista sjukdag. Avdraget räknas på månaden då perioden började.")}`) ], [ 1, 5, expandable("extras", "Övrigt denna månad", exSummary, numField("ex.saldo", "Uttag av komptid i pengar", ex.saldo, "h", `à ${kr(LK.jourHourRate(settings))}`) + numField("ex.add", "Övriga tillägg", ex.add, "kr") + numField("ex.ded", "Övriga avdrag", ex.ded, "kr")) ], [ 1, 6, hint("Tillägg och sjukavdrag kommer i Heroma oftast på lönen månaden efter, ibland senare.", true) ] ]);
+  }
+  function viewSettings() {
+    const s = settings;
+    const diff = s.brytpunkt - LK.annualSalary(s);
+    const kommunOpts = Object.entries(LK.KOMMUNER).map(([n, r]) => `<option value="${n}" ${n === s.kommun ? "selected" : ""}>${n}  ${num(r)} %</option>`).join("");
+    const tax = `\n      ${switchRow("s.autoMarginalTax", "Räkna ut marginalskatt automatiskt", "Utifrån kommun och månadslön", s.autoMarginalTax)}\n      ${s.autoMarginalTax ? `\n        <select class="field" data-kommun>${kommunOpts}</select>\n        ${numField("s.brytpunkt", "Brytpunkt för statlig skatt", s.brytpunkt, "kr/år", "2026: 660 400 kr för den som inte fyllt 66 år")}\n        <div class="inner"><div style="font-weight:600;font-size:16px">Marginalskatt ${num(LK.marginalTax(s))} %</div>\n          ${hint(`${s.kommun} kommun ${num(s.kommunalTaxPercent)} %${LK.aboveBrytpunkt(s) ? ` + statlig skatt ${num(s.statligTaxPercent)} %` : ""}`)}\n          ${hint(LK.aboveBrytpunkt(s) ? `Grundlönen ger ${kr0(LK.annualSalary(s))} per år, ${kr0(-diff)} över brytpunkten. Därför tillkommer ${num(s.statligTaxPercent)} % statlig skatt på tillägg och komp.` : `Grundlönen ger ${kr0(LK.annualSalary(s))} per år, ${kr0(diff)} under brytpunkten. Tillägg som tar årsinkomsten över gränsen beskattas med ${num(s.kommunalTaxPercent + s.statligTaxPercent)} %.`)}</div>` : numField("s.marginalTaxPercent", "Marginalskatt på tillägg och komp", s.marginalTaxPercent, "%", "Kommunal och regional skatt, plus 20 % statlig över brytpunkten")}\n      ${numField("s.averageTaxPercent", "Snittskatt på hela lönen", s.averageTaxPercent, "%", 'Ungefärlig andel skatt av bruttolönen (Kolla en "vanlig" månads lönespec i Heroma, och ta dess prelskatt delat med bruttolönen)')}`;
+    const vStart = `${pad(Math.floor(s.vStartMinute / 60))}:${pad(s.vStartMinute % 60)}`;
+    const about = `<div class="center" style="display:flex;flex-direction:column;gap:6px;padding:24px 8px 8px">\n      <div style="font-weight:600">Lönekollen</div>${hint("Webbversion " + VERSION, true)}\n      <div style="height:4px"></div>${hint("Skapad av Jonas Li för personligt bruk. Appen förhåller sig till det löneavtal som gäller november 2026.", true)}\n      <div style="height:4px"></div>${hint(`Appen består av ${LINES} rader kod. Webbversionen sparar allt lokalt i din webbläsare och skickar ingen data ut ur din enhet. Hittar du någon bugg eller har feedback, prata med mig på 9:30-fikat!`, true)}</div>`;
+    return panes([ [ 0, 1, panel("Lön", numField("s.monthlySalary", "Månadslön", s.monthlySalary, "kr") + hint(`Komptimme ${kr(LK.jourHourRate(s))}  ·  ordinarie timlön ${kr(LK.ordinaryHourRate(s))}`)) ], [ 0, 2, expandable("arbetstid", "Arbetstid", `${hrs(s.weeklyHours)} per vecka  ·  vilodag ${hrs(s.kompvilaDayHours)}`, numField("s.weeklyHours", "Veckoarbetstid", s.weeklyHours, "h") + numField("s.kompvilaDayHours", "En dag kompenserande vila", s.kompvilaDayHours, "h")) ], [ 0, 3, expandable("skatt", "Skatt", `Marginal ${num(LK.marginalTax(s))} %${s.autoMarginalTax ? ` (${s.kommun})` : ""}  ·  snitt ${num(s.averageTaxPercent)} %`, tax) ], [ 0, 4, expandable("kortvarsel", "Kortvarsel", `Ö ${num(s.kvFactorO)}  ·  V ${num(s.kvFactorV)}  ·  H ${num(s.kvFactorH)}`, numField("s.kvFactorO", "Faktor Ö, vardag", s.kvFactorO) + numField("s.kvFactorV", "Faktor V, kvällen och natten före helg", s.kvFactorV) + numField("s.kvFactorH", "Faktor H, helgperiod", s.kvFactorH) + `<div class="row"><div class="grow"><div>V börjar kl.</div>${hint("Oklart när faktor V börjar, förutom att 20:45 redan innefattas av V varför det ställs som utgångsvärde.")}</div>${pickTime(vStart, "data-vstart")}</div>` + numField("s.hourDivisor", "Delningstal för komptimme", s.hourDivisor, null, "Månadslön delat med 137")) ], [ 1, 5, expandable("bundenhet", "Bundenhet", `Jour ${num(s.jourBundLow)} / ${num(s.jourBundHigh)}  ·  beredskap ${num(s.berBundLow)} / ${num(s.berBundHigh)}`, numField("s.jourBundHigh", "Jour, helgperiod", s.jourBundHigh) + numField("s.jourBundLow", "Jour, övrig tid", s.jourBundLow) + numField("s.berBundHigh", "Beredskap, helgperiod", s.berBundHigh) + numField("s.berBundLow", "Beredskap, övrig tid", s.berBundLow) + numField("s.bundenhetCashDivisor", "Delningstal för kontant bundenhet", s.bundenhetCashDivisor, null, "Månadslön delat med 440")) ], [ 1, 6, expandable("arbetad", "Arbetad tid under jour", `Faktor ${num(s.workFactorLow)} / ${num(s.workFactorMid)} / ${num(s.workFactorHigh)}${s.useLocalWeekendFactors ? "  ·  lokala helgfaktorer" : ""}`, numField("s.workFactorHigh", "Natt och helg", s.workFactorHigh, null, "Sön och helgdag, dagen före från 13, vardag 00 till 07") + numField("s.workFactorMid", "Kväll", s.workFactorMid, null, "Vardag 21 till 24, dagen före helg 07 till 13") + numField("s.workFactorLow", "Övrig tid", s.workFactorLow) + switchRow("s.useLocalWeekendFactors", "Lokala helgfaktorer (RÖL)", "Fredag 17 till 21 minst 1,5 och fredag 21 till måndag 07 minst 2,0", s.useLocalWeekendFactors)) ], [ 1, 7, expandable("helg", "Helgdagar", s.aftnarAsHoliday ? "Aftnar räknas som söndag" : "Aftnar räknas som vardag", switchRow("s.aftnarAsHoliday", "Aftnar räknas som söndag", "Påsk, pingst, midsommar, jul och nyårsafton", s.aftnarAsHoliday)) ], [ 1, 8, (isStandalone() ? "" : '<button class="btn" data-act="inst-show">Lägg till appen på hemskärmen</button>') + '<button class="btn text" style="width:100%" data-act="reset">Återställ standardvärden</button>' + about ] ]);
+  }
+  const wiz = {
+    step: 0,
+    salary: settings.monthlySalary,
+    kommun: settings.kommun,
+    prel: 0,
+    brutto: 0,
+    useDefault: true
+  };
+  function viewWizard() {
+    const dots = [ 0, 1, 2 ].map(i => `<i class="${i <= wiz.step ? "on" : ""} ${i === wiz.step ? "cur" : ""}"></i>`).join("");
+    const fromSlip = wiz.brutto > 0 && wiz.prel > 0 ? Math.round(wiz.prel / wiz.brutto * 1e3) / 10 : null;
+    const useDef = wiz.useDefault || fromSlip == null;
+    let body;
+    if (wiz.step === 0) {
+      body = panel("1. Din månadslön", hint("Grundlönen per månad, utan tillägg. Den används för timlön, komptid och skatt.") + numField("w.salary", "Månadslön", wiz.salary, "kr"));
+    } else if (wiz.step === 1) {
+      body = panel("2. Din kommun", hint("Kommunalskatten används för att räkna ut marginalskatten på tillägg och komptid.") + `<div class="kommunlist">${Object.entries(LK.KOMMUNER).map(([n, r]) => `<button class="pill ${wiz.kommun === n ? "on" : ""}" data-act="w-kommun" data-v="${n}"><span>${n}</span><span>${num(r)} %</span></button>`).join("")}</div>`);
+    } else {
+      body = panel("3. Skatt från lönespecen", hint("Öppna lönespecen för en vanlig månad i Heroma, utan sjukdom eller stora tillägg. Skriv in prelskatt och bruttolön för den månaden.") + numField("w.prel", "Prelskatt", wiz.prel, "kr") + numField("w.brutto", "Bruttolön", wiz.brutto, "kr") + `<div class="inner" id="wiz-tax">${wizTaxBox(fromSlip, useDef)}</div>`);
+    }
+    return `<div class="wizard"><h1>Välkommen till Lönekollen</h1><div class="dots">${dots}</div>${body}\n      <div class="row">${wiz.step > 0 ? '<button class="btn text" data-act="w-back">Tillbaka</button>' : '<button class="btn text" data-act="w-skip">Hoppa över</button>'}\n      <span class="grow"></span><button class="btn primary" data-act="w-next">${wiz.step < 2 ? "Nästa" : "Klar"}</button></div>\n      ${wiz.step === 2 ? `<div class="inner">${hint("Obs! Det är osäkert exakt när kortvarselfaktor V börjar på kvällen före helg. Lönespecen visar bara att 20:45 redan räknas som V, så appen utgår från det. Starttiden kan ändras manuellt under Inställningar, Kortvarsel, V börjar kl.")}</div>` : ""}\n      ${hint("Allt går att ändra senare under Inställningar.")}</div>`;
+  }
+  function wizTaxBox(fromSlip, useDef) {
+    return `<button class="radio ${useDef ? "on" : ""}" data-act="w-def" data-v="1"><span class="dot"></span><span><b>Snittskatt ${num(LK.DEFAULTS.averageTaxPercent)} %</b>${hint("(Standardvärde - I alla fall för oss fattigare ST-läkare som precis börjat i år)")}</span></button>\n      ${fromSlip != null ? `<button class="radio ${!useDef ? "on" : ""}" data-act="w-def" data-v="0"><span class="dot"></span><span><b>Snittskatt ${num(fromSlip)} %</b>${hint("Från din lönespec")}</span></button>` : ""}\n      ${hint("Används för att uppskatta nettolönen på fliken Månad. Lämnar du fälten tomma används standardvärdet.")}`;
+  }
+  function finishWizard(apply) {
+    if (apply) {
+      const fromSlip = wiz.brutto > 0 && wiz.prel > 0 ? Math.round(wiz.prel / wiz.brutto * 1e3) / 10 : null;
+      settings = {
+        ...settings,
+        monthlySalary: wiz.salary,
+        kommun: wiz.kommun,
+        kommunalTaxPercent: LK.KOMMUNER[wiz.kommun] ?? settings.kommunalTaxPercent,
+        autoMarginalTax: true,
+        averageTaxPercent: !wiz.useDefault && fromSlip != null ? fromSlip : LK.DEFAULTS.averageTaxPercent
+      };
+    }
+    saveSettings();
+    store.set("onboarded", true);
+    showWizard = false;
+    render();
+  }
+  const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const UA = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(UA) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  const isAndroid = /Android/.test(UA);
+  const detectPlatform = () => isIOS ? "ios" : isAndroid ? "android" : "desktop";
+  const iosBrowser = /CriOS/.test(UA) ? "Chrome" : /FxiOS/.test(UA) ? "Firefox" : /EdgiOS/.test(UA) ? "Edge" : "Safari";
+  const androidBrowser = /SamsungBrowser/.test(UA) ? "samsung" : /Firefox/.test(UA) ? "firefox" : "chrome";
+  const desktopBrowser = /Edg\//.test(UA) ? "edge" : /Firefox/.test(UA) ? "firefox" : /Chrome/.test(UA) ? "chrome" : /Safari/.test(UA) ? "safari" : "other";
+  let deferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (showInstall) render();
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    toast("Lönekollen är installerad");
+  });
+  const inst = {
+    platform: detectPlatform()
+  };
+  const KEY = {
+    share: '<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px"><path fill="currentColor" d="M12 2 7.5 6.5l1.4 1.4L11 5.8V15h2V5.8l2.1 2.1 1.4-1.4zM5 10v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10h-3v2h1v8H7v-8h1v-2z"/></svg>',
+    dots: '<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px"><path fill="currentColor" d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>',
+    hdots: '<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px"><path fill="currentColor" d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>',
+    install: '<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px"><path fill="currentColor" d="M4 4h10v2H6v12h12v-8h2v10H4zm13-2h2v4h4v2h-4v4h-2V8h-4V6h4z"/></svg>'
+  };
+  const steps = list => `<ol class="steps">${list.map(x => `<li>${x}</li>`).join("")}</ol>`;
+  function installSteps() {
+    if (inst.platform === "ios") {
+      const other = iosBrowser !== "Safari" && inst.platform === detectPlatform();
+      return `<div class="warn">${other ? `<b>Du använder ${iosBrowser}.</b> ` : ""}<b>Det fungerar bara i Safari.</b> Använder du Chrome, Firefox, Edge eller någon annan webbläsare på iPhone eller iPad går appen inte att lägga till därifrån. Då behöver du bara kopiera länken och öppna den i Safari. Är du redan i Safari går du direkt till stegen nedan.</div>` + steps([ `Tryck på de tre prickarna ${KEY.hdots} vid adressfältet längst ner (på iPad uppe till höger). Där ligger Dela gömd.`, `Tryck på <b>Dela</b> ${KEY.share}.`, "Skrolla ner i listan, tryck på <b>Visa fler</b> om det behövs, och välj <b>Lägg till på hemskärmen</b>.", "Kontrollera att <b>Öppna som webbapp</b> är påslaget om det visas, och tryck på <b>Lägg till</b>.", "Öppna <b>Lönekollen</b> från hemskärmen." ]) + hint("Har du en äldre iOS-version syns Dela direkt i verktygsraden, utan de tre prickarna.") + '<div class="warn"><b>Viktigt på iPhone och iPad:</b> det du sparar i Safari följer inte med till appen på hemskärmen. Lägg därför till appen först och börja använda den därifrån.</div>';
+    }
+    if (inst.platform === "android") {
+      if (inst.platform === detectPlatform() && androidBrowser === "samsung") return steps([ "Tryck på menyn <b>≡</b> längst ner till höger.", "Välj <b>Lägg till sida på</b> och sedan <b>Startskärm</b>.", "Tryck på <b>Lägg till</b> och öppna Lönekollen från startskärmen." ]);
+      return steps([ `Tryck på menyn ${KEY.dots} uppe till höger i Chrome.`, "Välj <b>Lägg till på startskärmen</b> och sedan <b>Installera</b>. I vissa versioner heter valet direkt <b>Installera app</b>.", "Bekräfta och öppna Lönekollen från startskärmen eller applistan." ]);
+    }
+    const edge = inst.platform !== detectPlatform() || desktopBrowser !== "chrome";
+    const unsupported = inst.platform === detectPlatform() && (desktopBrowser === "firefox" || desktopBrowser === "safari" || desktopBrowser === "other");
+    return (unsupported ? hint("Din webbläsare kan inte installera webbappar på det här sättet. Öppna länken i Microsoft Edge eller Google Chrome, eller använd appen direkt i webbläsaren.") : "") + steps(edge ? [ `Klicka på ikonen ${KEY.install} <b>Appen är tillgänglig</b> längst till höger i adressfältet.`, `Syns den inte: öppna menyn ${KEY.hdots} och välj <b>Appar</b> och sedan <b>Installera den här webbplatsen som en app</b>.`, "Klicka på <b>Installera</b>. Lönekollen öppnas i ett eget fönster och finns sedan i Start-menyn." ] : [ `Klicka på installationsikonen ${KEY.install} längst till höger i adressfältet.`, `Syns den inte: öppna menyn ${KEY.dots} och välj <b>Casta, spara och dela</b> och sedan <b>Installera sidan som app</b>.`, "Klicka på <b>Installera</b>. Lönekollen öppnas i ett eget fönster och finns sedan bland dina program." ]);
+  }
+  function viewInstall() {
+    const tabs = [ [ "ios", "iPhone / iPad" ], [ "android", "Android" ], [ "desktop", "Dator" ] ].map(([k, l]) => `<button class="pill ${inst.platform === k ? "on" : ""}" data-act="inst-plat" data-v="${k}"><b>${l}</b></button>`).join("");
+    const direct = deferredPrompt && inst.platform === detectPlatform() ? '<button class="btn primary" style="width:100%" data-act="inst-prompt">Installera nu</button>' : "";
+    return `<div class="wizard"><h1>Lägg till Lönekollen</h1>\n      ${hint("Lägg till appen på hemskärmen så öppnas den i helskärm som en vanlig app och fungerar även utan uppkoppling.")}\n      <div class="pills">${tabs}</div>\n      ${panel(inst.platform === "ios" ? "Safari på iPhone och iPad" : inst.platform === "android" ? "Chrome på Android" : "Edge eller Chrome på datorn", direct + installSteps())}\n      <div class="row"><button class="btn text" data-act="inst-skip">Fortsätt i webbläsaren</button><span class="grow"></span><button class="btn primary" data-act="inst-done">Klar</button></div>\n      ${hint("Guiden finns kvar under Inställningar om du vill se den igen.")}</div>`;
+  }
+  const _q = [ "4414a56ea23cc3a6", "3d89be5dbc53ad70", "e00f1138ce1123e0", "270ab5b37a90aaba" ];
+  const _h = () => [ _q[1], _q[3], _q[0], _q[2] ].join("").split("").reverse().join("");
+  async function checkCode(code) {
+    const data = (new TextEncoder).encode(code.trim().toLowerCase());
+    const buf = await crypto.subtle.digest("SHA-256", data);
+    const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    return hex === _h();
+  }
+  let unlocked = store.get("unlocked", false);
+  const lock = {
+    error: ""
+  };
+  function viewLock() {
+    return `<div class="wizard"><h1>Lönekollen</h1>\n      ${hint("Ange lösenkoden för att komma in. Den behövs bara första gången.")}\n      <form class="panel" data-lock>\n        <div class="num"><label>Lösenkod</label><div class="box"><input type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" data-lock-input></div></div>\n        ${lock.error ? `<div class="err">${esc(lock.error)}</div>` : ""}\n        <button class="btn primary" style="width:100%" type="submit">Lås upp</button>\n      </form>\n      ${isIOS && !isStandalone() ? hint("På iPhone och iPad kan koden behöva anges en gång till när appen öppnas från hemskärmen.") : ""}</div>`;
+  }
+  let tab = store.get("tab", 0);
+  let showWizard = !store.get("onboarded", false) && !store.has("settings");
+  let showInstall = !isStandalone() && !store.get("installSeen", false);
+  const TITLES = [ "Beräkna tilläggspass", "Månadslön", "Inställningar" ];
+  const app = document.getElementById("app");
+  function render() {
+    if (!unlocked) {
+      app.innerHTML = viewLock();
+      const i = app.querySelector("[data-lock-input]");
+      if (i) i.focus();
+      return;
+    }
+    if (showInstall) {
+      app.innerHTML = viewInstall();
+      return;
+    }
+    if (showWizard) {
+      app.innerHTML = viewWizard();
+      return;
+    }
+    const nav = [ [ "Pass", ICON.star ], [ "Månad", ICON.cal ], [ "Inställningar", ICON.gear ] ].map(([l, ic], i) => `<button class="${tab === i ? "on" : ""}" data-act="tab" data-i="${i}"><span class="ic">${ic}</span>${l}</button>`).join("");
+    const view = tab === 0 ? viewPass() : tab === 1 ? viewMonth() : viewSettings();
+    app.innerHTML = `<header class="topbar">${TITLES[tab]}</header><div class="layout"><nav class="nav">${nav}</nav><main>${view}</main></div>`;
+    if (tab === 0) refreshPass();
+  }
+  function setNum(key, v) {
+    const [ns, k] = key.split(".");
+    if (ns === "s") {
+      settings = {
+        ...settings,
+        [k]: v
+      };
+      saveSettings();
+    } else if (ns === "form") form[k] = Math.max(0, v); else if (ns === "ex") {
+      const ex = extras();
+      ex[k] = k === "saldo" ? Math.max(0, v) : v;
+      store.set("extras." + mKey(), ex);
+    } else if (ns === "w") {
+      wiz[k] = Math.max(0, v);
+      if ((k === "prel" || k === "brutto") && v > 0) wiz.useDefault = false;
+    }
+  }
+  app.addEventListener("input", e => {
+    const t = e.target;
+    if (t.dataset.numInput) {
+      const v = parseNum(t.value);
+      t.closest(".num").classList.toggle("bad", v == null);
+      if (v == null) return;
+      setNum(t.dataset.numInput, v);
+      if (tab === 0 && !showWizard) refreshPass();
+      if (showWizard && wiz.step === 2) {
+        const fromSlip = wiz.brutto > 0 && wiz.prel > 0 ? Math.round(wiz.prel / wiz.brutto * 1e3) / 10 : null;
+        document.getElementById("wiz-tax").innerHTML = wizTaxBox(fromSlip, wiz.useDefault || fromSlip == null);
+      }
+    } else if (t.dataset.range === "worked") {
+      form.worked = Number(t.value);
+      form.added = null;
+      refreshPass();
+    }
+  });
+  app.addEventListener("change", e => {
+    const t = e.target;
+    if (t.dataset.numInput) {
+      pendingRender = true;
+      return;
+    }
+    if (t.dataset.f) {
+      const v = t.value;
+      if (!v) return;
+      if (t.dataset.f === "startDate" || t.dataset.f === "startTime") {
+        const old = formPass();
+        const dur = old.end > old.start ? old.end - old.start : 36e5;
+        form[t.dataset.f] = v;
+        const ns = LK.at(form.startDate, form.startTime), ne = ns + dur;
+        form.endDate = isoDate(ne);
+        form.endTime = hhmm(ne);
+      } else form[t.dataset.f] = v;
+      form.added = null;
+      render();
+      return;
+    }
+    if (t.dataset.int) {
+      const i = Number(t.dataset.i), x = form.interruptions[i];
+      if (!t.value) return;
+      if (t.dataset.int === "start") {
+        const ns = inPass(t.value);
+        form.interruptions[i] = {
+          ...x,
+          start: ns,
+          end: ns + (x.end - x.start)
+        };
+      } else {
+        let ne = LK.at(isoDate(x.start), t.value);
+        if (ne <= x.start) ne += DAY;
+        form.interruptions[i] = {
+          ...x,
+          end: ne
+        };
+      }
+      render();
+      return;
+    }
+    if (t.dataset.toggle) {
+      const k = t.dataset.toggle;
+      if (k === "kortvarsel") {
+        form.kortvarsel = t.checked;
+        form.added = null;
+        refreshPass();
+        return;
+      }
+      setNum(k, t.checked);
+      render();
+      return;
+    }
+    if (t.dataset.sick) {
+      if (!t.value) return;
+      sickForm[t.dataset.sick] = t.value;
+      if (t.dataset.sick === "from" && sickForm.to < t.value) sickForm.to = t.value;
+      render();
+      return;
+    }
+    if (t.dataset.kommun !== undefined) {
+      settings = {
+        ...settings,
+        kommun: t.value,
+        kommunalTaxPercent: LK.KOMMUNER[t.value]
+      };
+      saveSettings();
+      render();
+      return;
+    }
+    if (t.dataset.vstart !== undefined) {
+      const [h, m] = t.value.split(":").map(Number);
+      settings = {
+        ...settings,
+        vStartMinute: h * 60 + m
+      };
+      saveSettings();
+      render();
+    }
+  });
+  let pendingRender = false;
+  app.addEventListener("focusout", () => {
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (pendingRender && !(a && app.contains(a) && /INPUT|SELECT/.test(a.tagName))) {
+        pendingRender = false;
+        const y = window.scrollY;
+        render();
+        window.scrollTo(0, y);
+      }
+    }, 0);
+  });
+  app.addEventListener("click", e => {
+    const t = e.target;
+    if (t.matches && t.matches(".pick input") && t.showPicker) {
+      try {
+        t.showPicker();
+      } catch {}
+    }
+  });
+  app.addEventListener("submit", async e => {
+    if (!e.target.matches("[data-lock]")) return;
+    e.preventDefault();
+    const v = app.querySelector("[data-lock-input]").value;
+    let ok = false;
+    try {
+      ok = await checkCode(v);
+    } catch {
+      lock.error = "Webbläsaren kan inte kontrollera koden. Öppna sidan via https.";
+      return render();
+    }
+    if (ok) {
+      unlocked = true;
+      store.set("unlocked", true);
+      lock.error = "";
+    } else lock.error = "Fel lösenkod. Försök igen.";
+    render();
+  });
+  app.addEventListener("toggle", e => {
+    const el = e.target;
+    if (el.dataset && el.dataset.openId) {
+      openState[el.dataset.openId] = el.open;
+      store.set("open", openState);
+    }
+  }, true);
+  app.addEventListener("click", e => {
+    const b = e.target.closest("[data-act]");
+    if (!b) return;
+    const a = b.dataset.act, i = Number(b.dataset.i);
+    switch (a) {
+     case "tab":
+      tab = i;
+      store.set("tab", tab);
+      window.scrollTo(0, 0);
+      break;
+
+     case "preset":
+      {
+        const x = PRESETS[i];
+        form.startTime = x.start;
+        form.endTime = x.end;
+        form.endDate = plusDays(form.startDate, x.next ? 1 : 0);
+        form.added = null;
+        break;
+      }
+
+     case "type":
+      form.type = b.dataset.v;
+      form.added = null;
+      break;
+
+     case "kompvila":
+      form.kompvila = Number(b.dataset.h);
+      break;
+
+     case "int-add":
+      {
+        const s0 = inPass(`${pad((Number(form.startTime.slice(0, 2)) + 1) % 24)}:00`);
+        form.interruptions.push({
+          start: s0,
+          end: s0 + 30 * MIN,
+          callIn: false
+        });
+        break;
+      }
+
+     case "int-del":
+      form.interruptions.splice(i, 1);
+      break;
+
+     case "int-type":
+      form.interruptions[i] = {
+        ...form.interruptions[i],
+        callIn: b.dataset.v === "1"
+      };
+      break;
+
+     case "add-pass":
+      {
+        const p = formPass();
+        const dt = d(p.start);
+        const pm = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1));
+        const payout = `${pm.getUTCFullYear()}-${pad(pm.getUTCMonth() + 1)}`;
+        passes.push({
+          id: String(Date.now()) + Math.random().toString(16).slice(2),
+          pass: JSON.parse(JSON.stringify(p)),
+          payout: payout
+        });
+        savePasses();
+        form.added = `Tillagt i ${monthLabel(pm.getUTCFullYear(), pm.getUTCMonth() + 1)}`;
+        refreshPass();
+        return;
+      }
+
+     case "month":
+      {
+        const n = month.m + Number(b.dataset.d);
+        month.y += Math.floor((n - 1) / 12);
+        month.m = ((n - 1) % 12 + 12) % 12 + 1;
+        break;
+      }
+
+     case "pass-del":
+      passes = passes.filter(x => x.id !== b.dataset.id);
+      savePasses();
+      break;
+
+     case "pass-move":
+      {
+        const x = passes.find(p => p.id === b.dataset.id);
+        const [y, m] = x.payout.split("-").map(Number);
+        const n = new Date(Date.UTC(y, m - 1 + Number(b.dataset.d), 1));
+        x.payout = `${n.getUTCFullYear()}-${pad(n.getUTCMonth() + 1)}`;
+        savePasses();
+        break;
+      }
+
+     case "sick-add":
+      {
+        const from = LK.at(sickForm.from), to = LK.at(sickForm.to);
+        if (to < from) return;
+        sick.push({
+          id: String(Date.now()),
+          from: from,
+          to: to
+        });
+        saveSick();
+        const k = sickForm.from.slice(0, 7).split("-").map(Number);
+        month.y = k[0];
+        month.m = k[1];
+        toast("Sjukperioden är tillagd");
+        break;
+      }
+
+     case "sick-del":
+      sick = sick.filter(x => x.id !== b.dataset.id);
+      saveSick();
+      break;
+
+     case "inst-plat":
+      inst.platform = b.dataset.v;
+      break;
+
+     case "inst-prompt":
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.finally(() => {
+          deferredPrompt = null;
+          render();
+        });
+      }
+      return;
+
+     case "inst-skip":
+     case "inst-done":
+      showInstall = false;
+      store.set("installSeen", true);
+      window.scrollTo(0, 0);
+      break;
+
+     case "inst-show":
+      showInstall = true;
+      inst.platform = detectPlatform();
+      window.scrollTo(0, 0);
+      break;
+
+     case "reset":
+      if (confirm("Återställa alla inställningar till standardvärden?")) {
+        settings = {
+          ...LK.DEFAULTS
+        };
+        saveSettings();
+      }
+      break;
+
+     case "w-next":
+      if (wiz.step < 2) wiz.step++; else return finishWizard(true);
+      break;
+
+     case "w-back":
+      wiz.step--;
+      break;
+
+     case "w-skip":
+      return finishWizard(false);
+
+     case "w-kommun":
+      wiz.kommun = b.dataset.v;
+      break;
+
+     case "w-def":
+      wiz.useDefault = b.dataset.v === "1";
+      break;
+
+     default:
+      return;
+    }
+    render();
+  });
+  window.matchMedia("(min-width: 600px)").addEventListener("change", () => render());
+  render();
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {});
+    }
+  }
+})();
+</script>
+</body>
+</html>
